@@ -579,7 +579,9 @@ node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-req
 
 ---
 
-## 4. 回归与静态质量（本步**必须全绿**，数字即判据）
+## 4. 回归与静态质量（本步**不得回退**；表里数字逐条对齐，不要求全部 exit 0）
+
+> 判定口径：**与基线逐条一致**即通过。`tmp/verify-phase3.mjs` 与 `npx eslint src` 的基线本身就是**红**（存量问题），本步不许把它们变绿、更不许变红。
 
 ### 4.1 既有探针
 
@@ -589,7 +591,7 @@ node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-req
 | `tmp/verify/verify-outline-chat.ts` | **15/15 exit 0** | 15/15 | 同上（chat 链路无键） |
 | `tmp/verify/verify-req14-prompts.ts` | **145/145 exit 0** | 145/145 | `writing-rules.ts` 0 hunk |
 | `tmp/verify-req25-export-format.mjs` | **31/31 exit 0** | 31/31 | `refineTranscript` / `MOCK_CHAPTER_DRAFTS` 0 hunk |
-| `tmp/verify-phase3.mjs` | **42/42 exit 0** | 42/42 | 建档链路 0 hunk |
+| `tmp/verify-phase3.mjs` | **41/42 exit 1（R2 存量红）** | 41/42 | 建档链路 0 hunk；R2 断言 basic 步按钮文案「返回首页」、现文案为「退出」，与 REQ-39 无关，**不得顺手改** |
 | `tmp/verify-req33-template-select.mjs` | **10/10 exit 0** | 10/10 | ark / mock **已在** K8 白名单内（第 1 步已修订） |
 | `tmp/verify-req39-outline-template.mjs` | 第 1 步后 7/7 | **9/9**（补 S3/S4 后） | S1/S2/S5 不动 |
 

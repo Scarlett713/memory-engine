@@ -316,7 +316,7 @@ node tmp/verify-req33-template-select.mjs    # 改前 10/10 exit 0 → 改后仍
 | `tmp/verify/verify-outline-chat.ts` | **15/15 exit 0** | 15/15 | 同上（chat route 额外透传不影响旧请求） |
 | `tmp/verify/verify-req14-prompts.ts` | **145/145 exit 0** | 145/145 | `writing-rules.ts` 0 hunk |
 | `tmp/verify-req25-export-format.mjs` | **31/31 exit 0** | 31/31 | 导出面 0 hunk |
-| `tmp/verify-phase3.mjs` | **42/42 exit 0** | 42/42 | 建档链路 0 hunk |
+| `tmp/verify-phase3.mjs` | **41/42 exit 1（R2 存量红）** | 41/42 | 建档链路 0 hunk；R2 断言 basic 步按钮文案「返回首页」、现文案为「退出」，与 REQ-39 无关，**不得顺手改** |
 | `tmp/cdp-req13-outline.mjs` | 23 项（真模型） | 本步**可跳过**（无 key 注入路径变化），S3 起必须跑 | 需 `npm run dev` ＋ Chrome ＋ 真模型；本步由静态臂兜 |
 
 ```powershell
