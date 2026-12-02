@@ -322,13 +322,15 @@ node tmp/verify-req33-template-select.mjs    # 改前 10/10 exit 0 → 改后仍
 ```powershell
 node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-outline-planning.ts
 node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify/verify-req14-prompts.ts
-node --import ./tmp/verify/register-alias.mjs tmp/verify/verify-outline-chat.ts
+node --import ./tmp/verify/register-alias-api.mjs tmp/verify/verify-outline-chat.ts
 node tmp/verify-phase3.mjs
 node tmp/verify-req25-export-format.mjs
 node tmp/verify-req33-template-select.mjs
 ```
 
 > 控制台里中文显示为乱码是 PowerShell 代码页问题（`缂?subject`），**只看每条行首 PASS/FAIL 与末尾 `n/n 通过` 与 `$LASTEXITCODE`**，不要据此判定失败。
+>
+> **加载器对应关系（2026-12-02 实测补充）**：`verify-outline-chat.ts` 会 `import` route，必须用 `tmp/verify/register-alias-api.mjs`（把 `next/server` 顶成 `stub-next-server.mjs`）；用 `register-alias.mjs` 会 `ERR_MODULE_NOT_FOUND: …/node_modules/next/server`，与代码无关。
 
 ### 4.2 守门面 0 hunk（AC-11）
 
