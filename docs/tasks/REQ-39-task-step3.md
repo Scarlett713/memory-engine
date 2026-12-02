@@ -57,7 +57,7 @@
 
 ## 2. 逐处改动（逐字可落码）
 
-### 2.1 T1 `src/lib/types/outline.ts`（+2 −0）
+### 2.1 T1 `src/lib/types/outline.ts`（实测 +4 −1）
 
 `:1` 改一行：
 
