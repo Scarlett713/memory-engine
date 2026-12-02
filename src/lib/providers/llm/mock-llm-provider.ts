@@ -49,7 +49,7 @@ function buildOutlineMarkdown(input: LlmOutlineChatInput) {
   const subject = profile.intervieweeName || profile.projectName || "受访者";
   const institution = profile.institutionName || "待补充整理机构";
 
-  const questions = [
+  const baseQuestions = [
     `请您先介绍一下自己与这次口述主题“${focus}”之间最直接的关联。`,
     "您最先想到的时间、地点和人物是谁？",
     "当时发生了什么？您当时的生活状态是怎样的？",
@@ -60,6 +60,20 @@ function buildOutlineMarkdown(input: LlmOutlineChatInput) {
     "面向未来，您对这段历史或这件事还有什么建议？",
     "还有哪些内容您觉得需要补充？",
   ];
+
+  // REQ-39：有显式模板键 ⇒ 按模板章节维度成组出题；无键 ⇒ 走 baseQuestions，
+  // 逐字与改动前一致（REQ-13 的 18 项守门不破）。
+  const questions = input.writingTemplateKey
+    ? [
+        ...buildTemplateQuestions(
+          resolveWritingTemplate({
+            scenario: profile.collectionScenario,
+            templateKey: input.writingTemplateKey,
+          }).chapters,
+        ),
+        ...buildPlanningQuestions(input.planningContext),
+      ]
+    : baseQuestions;
 
   return [
     `# ${subject}访谈提纲`,
@@ -105,6 +119,28 @@ const MOCK_CHAPTER_DRAFTS = [
 
 // REQ-25 裁决 3 的同一正则；mock 内只用于把标题还原成「无序号」形态。
 const MOCK_CHAPTER_INDEX_PATTERN = /^[一二三四五六七八九十]+、\s*/;
+
+// REQ-39：有显式模板键时按章成组出题 —— 每章 2 题；<4 章的模板每章 3 题，
+// 与 prompt 规则 12 同一口径（family_memoir 5×2=10 / general 3×3=9，均在 8~12 内）。
+// 章标题只用来取维度措辞，绝不作为标题行出现在提纲里（规则 12 / AC-14）。
+function buildTemplateQuestions(chapters: readonly string[]): string[] {
+  const perChapter = chapters.length < 4 ? 3 : 2;
+  const questions: string[] = [];
+
+  for (const chapter of chapters) {
+    const topic = chapter.replace(MOCK_CHAPTER_INDEX_PATTERN, "");
+    questions.push(
+      `请围绕“${topic}”这部分，讲讲您亲身经历的起因、经过与当时的处境。`,
+      `在“${topic}”这方面，哪些细节、场景或人物让您印象最深？`,
+    );
+
+    if (perChapter === 3) {
+      questions.push(`关于“${topic}”，您觉得还有哪些值得记录或澄清的内容？`);
+    }
+  }
+
+  return questions;
+}
 
 function findLastUserMessage(input: LlmOutlineChatInput) {
   return [...input.messages].reverse().find((message) => message.role === "user");

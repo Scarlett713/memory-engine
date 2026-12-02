@@ -1,4 +1,5 @@
 import { normalizeOutlineProfile } from "@/lib/outline-session";
+import { resolveWritingTemplate } from "@/lib/writing-rules";
 import type {
   LlmAskResult,
   LlmEmotionSignal,
@@ -408,6 +409,16 @@ export class ArkLlmProvider implements LlmProvider {
       .map((message) => `${message.role === "user" ? "User" : "Assistant"}: ${message.content}`)
       .join("\n");
 
+  // REQ-39：只有显式模板键才解析模板；未选模板时 prompt 与改动前逐字一致（回归安全）。
+  const writingTemplate = input.writingTemplateKey
+    ? resolveWritingTemplate({
+        scenario: profile.collectionScenario,
+        projectName: profile.projectName,
+        researchFocus: profile.researchFocus,
+        templateKey: input.writingTemplateKey,
+      })
+    : null;
+
     const prompt = [
       "You are an oral-history interview planning copilot.",
       "Help the researcher build an interview outline through a natural conversation.",
@@ -451,6 +462,20 @@ export class ArkLlmProvider implements LlmProvider {
       "9. The signature block is the last two plain lines of the document: the organising institution on the first line, and the interview date on the second line. Write the date as 「2026年10月8日」 when a date is known; if not, write 「日期待补」 — never invent a factual date.",
       "10. Every event listed in planning context events, and every entry in timePoints, must be named inside its own dedicated numbered question (quote the event wording directly). Never drop them, and never merge them all into one generic question.",
       "11. When the conversation history asks for an adjustment (wording, order, scope or focus), return the whole four-part outlineMarkdown again with that adjustment applied in place. Never append a change log, an edit summary or an extra section to the outline.",
+      ...(writingTemplate
+        ? [
+            "12. A writing template is supplied below. Its chapter list defines the coverage dimensions of this interview: allocate the numbered questions to those dimensions in the given chapter order, at least two questions per chapter (three per chapter when the template has fewer than four chapters), and keep the whole list within 8 to 12 questions. Consecutive questions must belong to the same chapter before moving on to the next one. Never print the chapter titles, their 「一、」 numbering, or any section heading in the outline; if the conversation asks for chapter titles or sections, keep the four-part document and explain the refusal in assistantMessage instead. Rules 4 to 11 stay in force unchanged, and the outline must remain the four-part document described in rule 4.",
+          ]
+        : []),
+      ...(writingTemplate
+        ? [
+            "Writing template (coverage dimensions only — never print these titles in the outline):",
+            JSON.stringify({
+              name: writingTemplate.name,
+              chapters: writingTemplate.chapters,
+            }),
+          ]
+        : []),
       "Current profile:",
       JSON.stringify(profile),
       "Planning context (events / time points the outline must cover):",
