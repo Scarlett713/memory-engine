@@ -1,0 +1,120 @@
+// REQ-39 §5.1 静态臂：提纲侧写作模板打通（契约层 + 后续 prompt / 前端）
+// 运行：node tmp/verify-req39-outline-template.mjs
+// 纪律：先红后绿 —— 第 1 步改前 S1a/S1b/S1c/S2a 应红（4 条），改后全绿。
+// 断言编号沿用 PRD §5.1 的 S1~S8；本文件随批次增长 —— 第 1 步只落 S1/S2/S5，
+// S3/S4 于第 3 步追加，S6/S7/S8 于第 5 步追加（编号与 PRD 一致，不重排）。
+// 零依赖、不需要 dev server、不需要真模型。
+import { execSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+
+const GEN = "src/app/api/outline/generate/route.ts";
+const CHAT = "src/app/api/outline/chat/route.ts";
+const TYPES = "src/lib/providers/llm/types.ts";
+
+const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
+const count = (t, n) => (n ? t.split(n).length - 1 : 0);
+const git = (args) => {
+  try {
+    return execSync(`git ${args}`, { encoding: "utf8" }).trim();
+  } catch (error) {
+    return `ERR:${error.message}`;
+  }
+};
+
+const gen = read(GEN);
+const chat = read(CHAT);
+const types = read(TYPES);
+
+const results = [];
+const check = (name, pass, detail = "") => {
+  results.push({ name, pass });
+  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  — ${detail}` : ""}`);
+};
+
+const SPREAD = "...(writingTemplateKey ? { writingTemplateKey } : {})";
+const IMPORT = 'import { isWritingTemplateKey } from "@/lib/writing-rules";';
+const NARROW = "isWritingTemplateKey(payload.writingTemplateKey)";
+
+// S1a 两个 route 各引一次 isWritingTemplateKey（AC-3/4/5）
+check(
+  "S1a 两 route 各含 isWritingTemplateKey import 恰 1 次",
+  count(gen, IMPORT) === 1 && count(chat, IMPORT) === 1,
+  `gen=${count(gen, IMPORT)} chat=${count(chat, IMPORT)}`,
+);
+
+// S1b 归一化只有唯一入口，无第二套判断（AC-4）
+check(
+  "S1b 两 route 各含 payload 收窄判断 1 次且全文件 isWritingTemplateKey( 恰 1 次",
+  count(gen, NARROW) === 1 &&
+    count(chat, NARROW) === 1 &&
+    count(gen, "isWritingTemplateKey(") === 1 &&
+    count(chat, "isWritingTemplateKey(") === 1,
+  `gen=${count(gen, "isWritingTemplateKey(")} chat=${count(chat, "isWritingTemplateKey(")}`,
+);
+
+// S1c 条件展开透传，绝不落显式空键 / undefined（AC-3 / AC-5）
+const BAD_TRANSMITS = [
+  "writingTemplateKey: undefined",
+  'writingTemplateKey: ""',
+  "writingTemplateKey: writingTemplateKey",
+];
+const badGen = BAD_TRANSMITS.reduce((n, s) => n + count(gen, s), 0);
+const badChat = BAD_TRANSMITS.reduce((n, s) => n + count(chat, s), 0);
+check(
+  "S1c 两 route 各含条件展开 1 次且无显式空键 / undefined",
+  count(gen, SPREAD) === 1 && count(chat, SPREAD) === 1 && badGen === 0 && badChat === 0,
+  `spread gen=${count(gen, SPREAD)} chat=${count(chat, SPREAD)} bad gen=${badGen} chat=${badChat}`,
+);
+
+// S1d 不新增 400 分支（AC-5）
+check(
+  "S1d generate status:400 = 3、chat status:400 = 5",
+  count(gen, "status: 400") === 3 && count(chat, "status: 400") === 5,
+  `gen=${count(gen, "status: 400")} chat=${count(chat, "status: 400")}`,
+);
+
+// S2a input 类型加可选键（AC-6 前置）
+const WTK_LINE = "writingTemplateKey?: WritingTemplateKey;";
+check(
+  "S2a types.ts 含 writingTemplateKey?: WritingTemplateKey; 恰 1 次",
+  count(types, WTK_LINE) === 1,
+  `count=${count(types, WTK_LINE)}`,
+);
+
+// S2b 接口签名逐字未改，且新键（若已加）落在 LlmOutlineChatInput 体内（AC-6 前置）
+// 键是否存在由 S2a 判定；本项在改前保持绿，只守「接口没被顺手改坏」。
+const blockStart = types.indexOf("export type LlmOutlineChatInput = {");
+const blockEnd = blockStart === -1 ? -1 : types.indexOf("};", blockStart);
+const wtkIdx = types.indexOf(WTK_LINE);
+const wtkInside =
+  wtkIdx === -1 || (blockStart !== -1 && blockEnd !== -1 && wtkIdx > blockStart && wtkIdx < blockEnd);
+check(
+  "S2b types.ts 接口未改且新键在 LlmOutlineChatInput 体内",
+  count(types, 'from "@/lib/types/project"') === 1 &&
+    types.includes("input: LlmOutlineChatInput,") &&
+    types.includes("): Promise<OutlineChatResult>;") &&
+    wtkInside,
+  `projectImport=${count(types, 'from "@/lib/types/project"')} block=${blockStart}..${blockEnd} wtk=${wtkIdx}`,
+);
+
+// S5 守门面 0 hunk（AC-11）
+const dirty = [
+  "src/lib/writing-rules.ts",
+  "src/lib/server/process-project.ts",
+  "src/app/api/projects",
+  "src/lib/server/project-store.ts",
+  "src/components/upload",
+  "src/lib/server/project-export.ts",
+].filter((p) => git(`diff --stat -- ${p}`) !== "");
+check(
+  "S5 6 个守门面 0 改动",
+  dirty.length === 0,
+  `dirty=${JSON.stringify(dirty)}`,
+);
+
+const failed = results.filter((result) => !result.pass);
+console.log(`\nREQ-39 静态探针：${results.length - failed.length}/${results.length} 通过`);
+if (failed.length) {
+  console.log("failed: " + failed.map((item) => item.name).join(" | "));
+}
+process.exitCode = failed.length ? 1 : 0;
