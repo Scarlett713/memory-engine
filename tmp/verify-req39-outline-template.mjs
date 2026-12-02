@@ -112,6 +112,39 @@ check(
   `dirty=${JSON.stringify(dirty)}`,
 );
 
+const ARK = "src/lib/providers/llm/ark-llm-provider.ts";
+const MOCK = "src/lib/providers/llm/mock-llm-provider.ts";
+const ark = read(ARK);
+
+// S3 规则 12 就位 + 规则 4/7/8/11 语义锚点逐字未改（AC-6 / 裁决 ④）
+const RULE_ANCHORS = [
+  "4. outlineMarkdown must consist of exactly four parts",
+  "7. Never use any Markdown structural marker other than the single `#` title line",
+  "8. Do not group the questions under section headings.",
+  "11. When the conversation history asks for an adjustment",
+];
+check(
+  "S3 ark 含规则 12（8 to 12）且规则 4/7/8/11 锚点逐字未改",
+  count(ark, "12. A writing template is supplied below.") === 1 &&
+    count(ark, "8 to 12") === 1 &&
+    count(ark, "Writing template (coverage dimensions only") === 1 &&
+    RULE_ANCHORS.every((anchor) => count(ark, anchor) === 1),
+  `rule12=${count(ark, "12. A writing template is supplied below.")} anchors=${RULE_ANCHORS.filter((a) => count(ark, a) === 1).length}/4`,
+);
+
+// S4 章标题的唯一真值源仍是 writing-rules.ts：ark / mock / 两 route 0 处硬编码（AC-6）
+const chapterLiterals = [
+  ...read("src/lib/writing-rules.ts").matchAll(/"([一二三四五六七八九十]、[^"]+)"/g),
+].map((match) => match[1]);
+const leaked = [GEN, CHAT, ARK, MOCK].filter((file) =>
+  chapterLiterals.some((chapter) => read(file).includes(chapter)),
+);
+check(
+  "S4 ark / mock / 两 route 0 处硬编码章标题",
+  chapterLiterals.length >= 23 && leaked.length === 0,
+  `章标题=${chapterLiterals.length} leaked=${JSON.stringify(leaked)}`,
+);
+
 const failed = results.filter((result) => !result.pass);
 console.log(`\nREQ-39 静态探针：${results.length - failed.length}/${results.length} 通过`);
 if (failed.length) {
