@@ -3,6 +3,7 @@ import type {
   PrivacyLevel,
   RedactionRule,
   SensitiveMarkType,
+  WritingTemplateKey,
 } from "@/lib/types/project";
 import type {
   OutlineChatMessage,
@@ -64,6 +65,8 @@ export type LlmOutlineChatInput = {
   currentOutline: string;
   // 单次生成（/api/outline/generate）用，对话式调用可以不传。
   planningContext?: OutlinePlanningContext;
+  /** REQ-39：显式写作模板键；缺省 = 未指定（provider 侧不派生、不落库） */
+  writingTemplateKey?: WritingTemplateKey;
 };
 
 export type LlmAskResult = {

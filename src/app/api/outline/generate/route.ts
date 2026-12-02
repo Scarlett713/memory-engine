@@ -4,6 +4,7 @@ import { interviewScenarioOptions } from "@/lib/oral-history";
 import { normalizeOutlinePlanningContext } from "@/lib/outline-session";
 import { getLlmProvider } from "@/lib/providers/llm";
 import type { InterviewScenario } from "@/lib/types/project";
+import { isWritingTemplateKey } from "@/lib/writing-rules";
 
 const FIELD_MAX_LENGTH = 200;
 const NOTES_MAX_LENGTH = 1000;
@@ -17,6 +18,8 @@ type OutlineGenerateRequest = {
   events?: string[];
   timePoints?: string[];
   ethicsNotes?: string;
+  /** REQ-39：用户所选写作模板键；缺省 / 空串 = 未指定（按采集场景派生） */
+  writingTemplateKey?: string;
 };
 
 function normalizeText(value: unknown, max = FIELD_MAX_LENGTH) {
@@ -59,6 +62,12 @@ export async function POST(request: Request) {
       ? (payload.collectionScenario as InterviewScenario)
       : "urban_memory";
 
+    // REQ-39 D3：非法 / 缺省 / 空串一律按「未指定」处理，不 400 —— 这是生成参数，
+    // 不是建档数据；用户选错键不该挡住提纲生成（P-39-1）。
+    const writingTemplateKey = isWritingTemplateKey(payload.writingTemplateKey)
+      ? payload.writingTemplateKey
+      : undefined;
+
     const result = await getLlmProvider().generateInterviewOutline({
       messages: [],
       profile: {
@@ -74,6 +83,8 @@ export async function POST(request: Request) {
         events: payload.events,
         timePoints: payload.timePoints,
       }),
+      // REQ-39：没选模板就不发这个键 —— 不发空串、不落兜底键（D2 / D3）。
+      ...(writingTemplateKey ? { writingTemplateKey } : {}),
     });
 
     const markdown = result.outlineMarkdown?.trim() ?? "";
