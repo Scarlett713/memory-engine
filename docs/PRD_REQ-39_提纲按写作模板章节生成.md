@@ -226,7 +226,7 @@ JSON.stringify({ name: writingTemplate.name, chapters: writingTemplate.chapters 
 **0 hunk 面（守门）**：`src/lib/writing-rules.ts`（REQ-14 探针锁定面）· `src/lib/server/process-project.ts`（探针 `:526` 硬断言）· `src/app/api/projects/**` · `src/lib/server/project-store.ts` · `src/components/upload/interview-upload-form.tsx` · `src/lib/server/project-export.ts`（REQ-25 面）。
 
 > **修订（2026-12-02，总管追认）**：本表行 8 原写「两处条件展开」，**漏点名 `handleEnterAiInterview`（`:437-478`）这条建项路径**。现更正为**三处**（generate / chat / ai-interview），并要求静态臂以 `spread=3` 硬断言。
-> **可达性补正（同日核查）**：该函数只在非 `embedded` 时出现，而「进入 AI 访谈」按钮（`:583-604`）被 `{embedded ? null : …}` 包住、本仓唯一挂载 `new-project-flow.tsx:303` **恒传 `embedded`** ⇒ 该分支**当前不可达**（与 §3.5「跳过」分支同口径）。**AC-10 的活路径是嵌入流程的 `new-project-flow.tsx:156-195` `createAiInterviewProject()`，其 `:193` 自 REQ-33（`17071d8`）起已带条件展开** ⇒ 本条对工作台的第三处展开属**一致性补全 ＋ 静态臂锚点**（防止将来恢复独立页挂载时退化成 R6），**不是修一条用户可点的活缺陷**。上传路径的 `POST /api/projects` 不在本条内（带的是 `interview-upload-form` 自己的 REQ-33 选择，见 AC-10 ②）。
+> **可达性补正（同日核查）**：该函数只在非 `embedded` 时出现，而「进入 AI 访谈」按钮（`:583-604`）被 `{embedded ? null : …}` 包住、本仓唯一挂载 `new-project-flow.tsx:303` **恒传 `embedded`** ⇒ 该分支**当前不可达**（与 §3.5「跳过」分支同口径）。**AC-10 的活路径是嵌入流程的 `new-project-flow.tsx:156-195` `createAiInterviewProject()`，其 `:193` 自 REQ-33（`17071d8`）起已带条件展开** ⇒ 本条对工作台的第三处展开属**一致性补全 ＋ 静态臂锚点**（防止将来恢复独立页挂载时退化成 R6），**不是修一条用户可点的活缺陷**。上传路径的 `POST /api/projects` 不在本条内（带的是 `interview-upload-form` 自己的 REQ-33 选择，见 AC-10 **末段**）。
 
 ### 3.5 会话持久化（4 处调用：3 处须补传 ＋ 1 处刻意清空 / 1 个读点）
 
