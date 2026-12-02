@@ -13,7 +13,7 @@
 | --- | --- | --- |
 | ⑩ | **总管 2026-12-02 第 ⑦ 条**：AC-8 归第 3 步（唯一落点 `outline-plan-workspace.tsx`） | 本步 §2.3 的 T3e（提示条 ＋ 按钮）就是 AC-8 的全部实现；第 4 步只做真模型复核 |
 | ⑪ | **总管第 ⑧ 条**：AC-2 区间维持 `≥6 且 ≤12`，不收窄 | 本步**不改任何题量判据**；S6/S7/S8 只断「键是否被送达 / 是否被持久化」，**不得**写入任何题数断言 |
-| ⑫ | **本单自行裁决（须回报总管）**：`outline-plan-workspace.tsx:446` 的 `handleEnterAiInterview` 也调 `POST /api/projects/ai-interview` 建项，但 PRD §3.4 行 8 **没点名**它 | 一并补条件展开（T3c）。理由：AC-10 要求「建项请求体带同一键」，该入口是同一 AC 的第二条路径；漏掉即出现「提纲按模板生成、项目档案却是默认模板」的 R6 风险。**风险为 0 增删（+1 行），不引入新分支** |
+| ⑫ | **总管 2026-12-02 追认（原为本单自行裁决）**：`outline-plan-workspace.tsx:437-478` 的 `handleEnterAiInterview` 也调 `POST /api/projects/ai-interview` 建项，PRD §3.4 行 8 未点名它 | 一并补条件展开（T3c 第三处）。总管追认口径：**PRD §3.4 漏点名属文档缺陷；AC-10 要求「所有创建项目的路径都透传 `writingTemplateKey`」，本条属 AC 驱动的必要补全，不算越权**。**核查补正（同日，见 §2.3 T3c 注）**：该分支因唯一挂载恒 `embedded`（`new-project-flow.tsx:303`，按钮 `:583-604` 被 `{embedded ? null : …}` 包住）**当前不可达**；AC-10 的活路径是 `createAiInterviewProject()`，其 `:193` 自 REQ-33（`17071d8`）已带键 ⇒ 本步对该处是**一致性补全 ＋ 静态臂锚点**（S6 的 `spread=3`），不是修一条用户可点的活缺陷。口径仍按追认执行（三处缺一 ⇒ 断红） |
 | ⑬ | PRD §3.5 裁决：`saveOutlineDraftToSession` 是**整体覆盖**语义，3 个写点须显式补传，`route-chooser.tsx` 刻意不传 | T2 ＋ T3f ＋ T4c；`route-chooser.tsx` **不动**（缺省 `undefined` ⇒ 键随草稿清空，上传路径由 REQ-33 独立选模板） |
 | ⑭ | PRD R4：**禁止渲染期读 `sessionStorage`**（BUG-16 hydration 陷阱） | T4a / T4b 的读点全部落在 mount effect 与点击事件内；`writingTemplateKey` 的 `useState` 初值只能是 `""`（`new-project-flow.tsx:72-75` 现值即如此，**不改**） |
 
@@ -46,6 +46,7 @@
 | `src/components/upload/interview-upload-form.tsx` | 上传路径的模板选择是 REQ-33 独立面，**不继承**提纲步 |
 | `src/components/new-project/route-chooser.tsx` | 裁决 ⑬：两参调用**故意保持**（选上传时键随草稿清空） |
 | 新增第二处 `window.confirm` | AC-8 复用 `handleGenerate` 既有确认（`:231-242`） |
+| 给 `<OutlinePlanWorkspace>` 新增**非 embedded** 挂载 / 让「进入 AI 访谈」按钮变得可点 | 裁决 ⑫ 的第三处展开只是**一致性补全**（该分支当前不可达，见 §2.3 T3c 注）；改挂载会动 REQ-21/REQ-36 的流程骨架 |
 
 ### 1.4 三条红线
 
@@ -212,7 +213,10 @@ state（`:142` 之后 `isPreviewMode` 之后）追加：
           ...(writingTemplateKey ? { writingTemplateKey } : {}),
 ```
 
-> 第三处是裁决 ⑫ 的落点：否则「进入 AI 访谈」建出的项目档案里没有模板键，而提纲明明是按模板生成的（R6）。
+> **第三处的定位必须说清（勿当成「用户可点的第二条活路径」）**：`handleEnterAiInterview`（`:437-478`）只在**非 `embedded`** 时出现，而「进入 AI 访谈」按钮（`:583-604`）被 `{embedded ? null : …}` 包住；本仓 **`<OutlinePlanWorkspace>` 唯一挂载点 `new-project-flow.tsx:303` 恒传 `embedded`** ⇒ 该分支**当前不可达**（与 PRD §3.5 对「跳过」分支的判定同口径）。
+> 因此：
+> - **AC-10 的活路径**是嵌入流程的 `new-project-flow.tsx:156-195` `createAiInterviewProject()`，其 `:193` **自 REQ-33（`17071d8`）起已带** `...(writingTemplateKey ? { writingTemplateKey } : {})` ⇒ 本步不需要改它，只需让 `writingTemplateKey` state 在刷新后**有值**（T4a / T4b）。
+> - 工作台的第三处展开是**一致性补全 ＋ 静态臂锚点**：一旦将来恢复独立页挂载（REQ-21 的定位），该入口会自动带键，不会退化成 R6。**不要**为了让这条路径「可点」而新增非 embedded 挂载（§1.3 禁改）。
 
 #### T3d 三处 `setAppliedTemplateKey`
 
@@ -480,8 +484,8 @@ node tmp/verify-req33-template-select.mjs        # 10/10（K8 白名单已含 4 
 | AC-8' | 承上，点确认 | 提纲重排为 `general` 的 9 题；提示条消失 |
 | AC-9 | 选模板 → 生成 → 回「上一步」→ 再进提纲步；再刷新页面（`?step=outline` 会跳 route）→ 重进 outline | `WritingTemplateSelect` 值 = 原选；`sessionStorage['memory-engine-outline-session']` 里 `writingTemplateKey` = 原选 |
 | AC-9' | 在提纲步改选另一个模板 → 回「上一步」→ 改基本信息（项目名）→ 再进提纲步 | 模板选择**不被基本信息覆盖**（裁决 ⑬；PRD R5） |
-| AC-10 | 点「确认提纲，开始访谈」建项 | `storage/projects.json` 该记录 `writingTemplateKey` = 所选值（无键则不写该字段） |
-| AC-10' | 改走「进入 AI 访谈」建项（左栏按钮） | 同上（裁决 ⑫） |
+| AC-10 | 点「确认提纲，开始访谈」建项（嵌入流程 → `createAiInterviewProject`） | `storage/projects.json` 该记录 `writingTemplateKey` = 所选值（无键则不写该字段）。**这条是 AC-10 的唯一活路径**（请求体 `:193` 自 REQ-33 起已带键，本步只负责让它「刷新后仍有值」） |
+| AC-10' | ~~改走「进入 AI 访谈」建项~~ **不可手工验** | 该按钮在 `{embedded ? null : …}` 内、本仓唯一挂载恒 `embedded` ⇒ 分支不可达。证据改为**静态臂 S6 的 `spread=3`**（三处展开都在），并在回报里明写「该路径当前不可达，属一致性补全」 |
 
 > 手工路径在 `LLM_PROVIDER=mock` 下即可验完（mock 已按章节成组，第 2 步落库）。真模型判读留给第 4 步。
 
@@ -540,7 +544,7 @@ feat(REQ-39): step-3 wire writing template through outline UI + session
 | AC-5 | 不涉及 | —— | 第 1 步已闭合 |
 | **AC-8** | **本步闭合**（唯一落点） | S7 ＋ 手工 AC-8 / AC-8' | —— |
 | **AC-9** | **本步闭合** | S8 ＋ 手工 AC-9 / AC-9' | —— |
-| **AC-10** | **本步闭合** | S8 ＋ 手工 AC-10 / AC-10'（两条建项路径） | 真模型不参与 |
+| **AC-10** | **本步闭合** | S8 ＋ 手工 AC-10（活路径：`createAiInterviewProject` → `storage/projects.json`）；AC-10' 分支不可达 ⇒ 以 S6 的 `spread=3` 作静态证据 | 真模型不参与 |
 | AC-11 | 可验 | §4.1 S5 ＋ K8 | —— |
 | AC-12 | 可验 | §4.2 | 第 4 步全量复跑 |
 | AC-13 | 可验 | §4.4 | —— |

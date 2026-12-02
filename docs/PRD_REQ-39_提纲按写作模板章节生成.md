@@ -7,6 +7,8 @@
 | REQ-39 | AI 提纲生成按所选写作模板的章节目录反向打通 | 总管 2026-12-02 裁定立号（**用户选 D：反向打通，不是脱钩**） | P2 | PRD 已出（待排期） | 方案 D：把写作模板的章节骨架注入提纲 prompt，作为「覆盖维度」；提纲本体仍是四段式 | REQ-31（模板内核）· REQ-32（项目级字段）· REQ-33（建项 UI 入口）· REQ-14（提纲生成链路）· UI-27（提纲格式硬约束）· UI-28（题量收敛，未闭环）· REQ-37（`custom → biography` 死项，**另批**） |
 
 > **编号说明**：登记表 v2.44 的「下一可用号」为 `UI-34 / BUG-19 / REQ-37`，其中 REQ-37 已被记录为「`SCENARIO_WRITING_TEMPLATE.custom` 死项清理」候选，REQ-38 未登记。本条按总管指派取 **REQ-39**，水位由总管复核；REQ-37 **不并入**本条（理由见 §0-D7）。
+>
+> **修订记录**：**2026-12-02** · 总管追认裁决 ⑫ ⇒ §3.4 行 8 与 §3.6-2 的「两处条件展开」更正为**三处**（补 `handleEnterAiInterview` 的 `POST /api/projects/ai-interview` 建项体），AC-10 明确「所有建项路径都带键、各带各来源」。原措辞属**文档缺陷**（漏点名一条建项路径），功能口径未变，`0 hunk` 面与 D1–D7 裁决均不受影响。
 
 ---
 
@@ -218,10 +220,13 @@ JSON.stringify({ name: writingTemplate.name, chapters: writingTemplate.chapters 
 | 5 | `src/lib/providers/llm/mock-llm-provider.ts` | `:45-74` `buildOutlineMarkdown` | 有模板键时按章节成组出题（每章 2 题） |
 | 6 | `src/lib/types/outline.ts` | `:42-48` `StoredOutlineSession` | 增可选 `writingTemplateKey?: WritingTemplateKey` |
 | 7 | `src/lib/outline-session.ts` | `:104-128` 空会话 / 归一化 · `:146-170` 保存 | 保存函数加第 3 个可选参数；`normalizeOutlineSession` 用 `isWritingTemplateKey` 过滤非法值 |
-| 8 | `src/components/outline/outline-plan-workspace.tsx` | `:78-122` props · `:252-262` generate 体 · `:329-341` chat 体 · `:397-404` 保存 · 工作台顶部提示条 | 新增 `writingTemplateKey` prop、两处条件展开、保存时带键、提示条 + 「重新生成」 |
+| 8 | `src/components/outline/outline-plan-workspace.tsx` | `:78-122` props · `:252-262` generate 体 · `:329-341` chat 体 · `:450-459` AI 访谈建项体 · `:397-404` 保存 · 工作台顶部提示条 | 新增 `writingTemplateKey` prop、**三处**条件展开（generate / chat / `POST /api/projects/ai-interview`）、保存时带键、提示条 + 「重新生成」 |
 | 9 | `src/components/new-project/new-project-flow.tsx` | `:72-75` state · `:85-93` 回填 · `:144-150` `persistBasicInfo` · `:303-308` 传 prop | 点击「AI 实时访谈」时从草稿恢复模板键；mount effect 回填；`persistBasicInfo` 保存时**保留**键；给工作台下传 prop |
 
 **0 hunk 面（守门）**：`src/lib/writing-rules.ts`（REQ-14 探针锁定面）· `src/lib/server/process-project.ts`（探针 `:526` 硬断言）· `src/app/api/projects/**` · `src/lib/server/project-store.ts` · `src/components/upload/interview-upload-form.tsx` · `src/lib/server/project-export.ts`（REQ-25 面）。
+
+> **修订（2026-12-02，总管追认）**：本表行 8 原写「两处条件展开」，**漏点名 `handleEnterAiInterview`（`:437-478`）这条建项路径**。现更正为**三处**（generate / chat / ai-interview），并要求静态臂以 `spread=3` 硬断言。
+> **可达性补正（同日核查）**：该函数只在非 `embedded` 时出现，而「进入 AI 访谈」按钮（`:583-604`）被 `{embedded ? null : …}` 包住、本仓唯一挂载 `new-project-flow.tsx:303` **恒传 `embedded`** ⇒ 该分支**当前不可达**（与 §3.5「跳过」分支同口径）。**AC-10 的活路径是嵌入流程的 `new-project-flow.tsx:156-195` `createAiInterviewProject()`，其 `:193` 自 REQ-33（`17071d8`）起已带条件展开** ⇒ 本条对工作台的第三处展开属**一致性补全 ＋ 静态臂锚点**（防止将来恢复独立页挂载时退化成 R6），**不是修一条用户可点的活缺陷**。上传路径的 `POST /api/projects` 不在本条内（带的是 `interview-upload-form` 自己的 REQ-33 选择，见 AC-10 ②）。
 
 ### 3.5 会话持久化（4 处调用：3 处须补传 ＋ 1 处刻意清空 / 1 个读点）
 
@@ -246,7 +251,7 @@ JSON.stringify({ name: writingTemplate.name, chapters: writingTemplate.chapters 
 
 1. **props**：`OutlinePlanWorkspaceProps` 增
    `writingTemplateKey?: WritingTemplateSelection`（默认 `""`，类型 import 自 `@/components/ui/writing-template-select` —— 该文件已导出 `WritingTemplateSelection`，不新增类型源）。
-2. **请求**：`/api/outline/generate`（`:252-262`）与 `/api/outline/chat`（`:329-341`）各加一行条件展开；`handleGenerate` / `handleChat` 直接读 prop，无需新增依赖。
+2. **请求**：`/api/outline/generate`（`:252-262`）、`/api/outline/chat`（`:329-341`）、`POST /api/projects/ai-interview`（`:450-459`，建项）**三处**各加一行条件展开；`handleGenerate` / `handleChat` / `handleEnterAiInterview` 直接读 prop，无需新增依赖。**三处缺一不可**（第三处是 AC-10 的建项透传，静态臂以 `spread=3` 断言）。
 3. **提示条状态**：`const [appliedTemplateKey, setAppliedTemplateKey] = useState<WritingTemplateSelection>(initialMarkdown?.trim() ? (writingTemplateKey ?? "") : "")`；
    - `handleGenerate` 成功后 `setAppliedTemplateKey(writingTemplateKey ?? "")`；`handleChat` 成功后同样（对话改写沿用当前键）；
    - 显示条件：`markdown.trim() && appliedTemplateKey !== (writingTemplateKey ?? "")`；
@@ -347,7 +352,7 @@ JSON.stringify({ name: writingTemplate.name, chapters: writingTemplate.chapters 
 | AC-7 | 多轮 chat 携带同一键 | 改写后仍 `##`=0、题数 8–12；若用户指令要求「加章节标题」，模型按规则 12 拒绝（人工判读） |
 | AC-8 | 生成后切换模板 | 出现提示条 + 「按当前模板重新生成」；点击先弹覆盖确认；取消 ⇒ 提纲与对话历史不变 |
 | AC-9 | 持久化 | route↔outline 往返后 select 值 = 原值；`?step=outline` 刷新回 route 再进 outline，值仍为原值；`sessionStorage` 里 `writingTemplateKey` 与所选一致 |
-| AC-10 | 建项透传 | `POST /api/projects/ai-interview` 请求体带同一键；`storage/projects.json` 该记录 `writingTemplateKey` = 所选值 |
+| AC-10 | 建项透传 | **活路径**：嵌入流程「确认提纲，开始访谈」⇒ `new-project-flow.tsx:179-195` `createAiInterviewProject()` 的 `POST /api/projects/ai-interview` 带**提纲步所选键**（`:193`，REQ-33 起已存在）；判据：该记录 `storage/projects.json` 的 `writingTemplateKey` = 提纲步所选值。**一致性面**：`outline-plan-workspace.tsx:437-478` 的同一 POST 也必须带键（该分支当前不可达，见 §3.4 修订注）。**不在本条**：上传路径 `POST /api/projects` 带的是该表单自己的 REQ-33 选择（`store/project-workspace.ts:99-101`），**不继承**提纲步 |
 | AC-11 | 守门面 | `git diff --stat -- src/lib/writing-rules.ts src/lib/server/process-project.ts src/app/api/projects` 全空 |
 | AC-12 | 回归 | §5.2 各探针达到基线（req33 为 K8 修订后 10/10） |
 | AC-13 | 静态质量 | `npx tsc --noEmit` 0 error；`npx eslint src` 无新增（现行 6 项存量不变） |
