@@ -18,6 +18,7 @@ import {
   readOutlineDraftSession,
   saveOutlineDraftToSession,
 } from "@/lib/outline-session";
+import { deriveScenarioFromTemplate } from "@/lib/scenario-derivation";
 
 // 步骤 key 同时是 URL 的 step 值与 #new-step-* 锚点后缀（IMPL §3.3）。
 // REQ-36：提纲是 AI 分访谈的准备工作，先让用户选采集方式（AI / 上传），
@@ -181,6 +182,9 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
       return;
     }
 
+    // REQ-37：建项场景以「用户本次选中的写作模板」反向推导为准 —— state 里的键反映用户在
+    // 提纲步的最后一次选择；未选模板时回落草稿里的场景（= 改动前行为，D5）。
+    const scenarioFromTemplate = deriveScenarioFromTemplate(writingTemplateKey);
     setIsCreating(true);
     setOutlineError("");
 
@@ -196,7 +200,11 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
           intervieweeName: profile.intervieweeName.trim(),
           institutionName: profile.institutionName,
           researchFocus: profile.researchFocus,
-          collectionScenario: profile.collectionScenario,
+          collectionScenario:
+            scenarioFromTemplate?.collectionScenario ?? profile.collectionScenario,
+          ...(scenarioFromTemplate?.customScenarioLabel
+            ? { customScenarioLabel: scenarioFromTemplate.customScenarioLabel }
+            : {}),
           notes: profile.notes,
           outlineDraftMarkdown: markdown,
           ...(writingTemplateKey ? { writingTemplateKey } : {}),

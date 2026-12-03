@@ -21,6 +21,7 @@ import {
   OUTLINE_FLAG_PARAM,
   saveOutlineDraftToSession,
 } from "@/lib/outline-session";
+import { deriveScenarioFromTemplate } from "@/lib/scenario-derivation";
 import type { WritingTemplateSelection } from "@/components/ui/writing-template-select";
 import { OUTLINE_WRITING_TEMPLATES } from "@/lib/writing-rules";
 import type { OutlineChatMessage } from "@/lib/types/outline";
@@ -194,6 +195,11 @@ export function OutlinePlanWorkspace({
     !isGenerating &&
     !isChatting;
 
+  // REQ-37：模板 → 场景的反向映射（纯函数）。空键（未选模板 / 系统自动匹配）返回 null
+  // ⇒ 下面五处写入点全部沿用默认场景常量，与改动前逐字等价（D5）。
+  const scenarioFromTemplate = deriveScenarioFromTemplate(writingTemplateKey);
+  const scenarioInput =
+    scenarioFromTemplate?.collectionScenario ?? DEFAULT_COLLECTION_SCENARIO;
   const chatBottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -275,7 +281,7 @@ export function OutlinePlanWorkspace({
           institution: "",
           // 双写：契约里没有能同时承载「人物背景 + 访谈内容 + 主要事件」的字段。
           researchFocus: overview.trim(),
-          collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+          collectionScenario: scenarioInput,
           events: [],
           timePoints: [],
           ethicsNotes: overview.trim(),
@@ -357,7 +363,7 @@ export function OutlinePlanWorkspace({
           institution: "",
           // 同 handleGenerate：双写。重建提纲时自由文本继续作为画像喂给模型。
           researchFocus: overview.trim(),
-          collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+          collectionScenario: scenarioInput,
           events: [],
           timePoints: [],
           ethicsNotes: overview.trim(),
@@ -425,7 +431,7 @@ export function OutlinePlanWorkspace({
         projectName: topic.trim(),
         intervieweeName: subject.trim(),
         institutionName: "",
-        collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+        collectionScenario: scenarioInput,
         researchFocus: overview.trim(),
         notes: overview.trim(),
       },
@@ -450,7 +456,7 @@ export function OutlinePlanWorkspace({
         projectName: topic.trim(),
         intervieweeName: subject.trim(),
         institutionName: "",
-        collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+        collectionScenario: scenarioInput,
         researchFocus: overview.trim(),
         notes: overview.trim(),
       },
@@ -486,7 +492,11 @@ export function OutlinePlanWorkspace({
           institutionName: "",
           // AI 访谈 route 不截断，自由文本全文入档。
           researchFocus: overview.trim(),
-          collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+          collectionScenario: scenarioInput,
+          // custom 三臂必须自带 label，否则 route 直接 400（route.ts:161-166）。
+          ...(scenarioFromTemplate?.customScenarioLabel
+            ? { customScenarioLabel: scenarioFromTemplate.customScenarioLabel }
+            : {}),
           notes: overview.trim(),
           outlineDraftMarkdown: markdown,
           ...(writingTemplateKey ? { writingTemplateKey } : {}),
