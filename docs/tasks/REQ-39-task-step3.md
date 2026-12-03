@@ -469,8 +469,8 @@ node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-req
 node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-outline-planning.ts   # 18/18
 node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify/verify-req14-prompts.ts   # 145/145（writing-rules.ts 0 hunk）
 node --import ./tmp/verify/register-alias-api.mjs tmp/verify/verify-outline-chat.ts   # 15/15
-node tmp/verify-phase3.mjs                       # 41/42（R2 存量红，不得变绿/变红）
-node tmp/verify-req25-export-format.mjs          # 31/31
+node tmp/verify-phase3.mjs                       # 42/42（R2 已修；G 抖动最多复跑 3 次）
+node --experimental-strip-types --import ./tmp/register-alias.mjs tmp/verify-req25-export-format.mjs   # 31/31
 node tmp/verify-req33-template-select.mjs        # 10/10（K8 白名单已含 4 个前端面？见下）
 ```
 
@@ -528,7 +528,7 @@ feat(REQ-39): step-3 wire writing template through outline UI + session
 1) `git diff --stat`（4 文件）；
 2) 12 处勾选（T1–T4 逐条 ✅）；
 3) 静态臂尾部：`REQ-39 静态探针：12/12 通过`；
-4) 七条回归的尾部数字（含 phase3 的 41/42）；
+4) 七条回归的尾部数字（含 phase3 的 42/42）；
 5) `tsc` / `eslint` 结果（0 error；eslint 6 项存量）；
 6) AC-8 / AC-9 / AC-9' / AC-10 / AC-10' 逐条「已验 / 证据」（截图或 `storage/projects.json` 片段）；
 7) 偏差说明（若有）。
