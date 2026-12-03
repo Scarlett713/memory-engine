@@ -118,6 +118,7 @@ check(
 // 2026-12-02 REQ-39 修订：由「全量零改动」改为「排除 REQ-39 白名单后的零改动」。
 // 白名单为**逐文件精确路径**：不得出现通配符 / 目录前缀 / startsWith 之类模糊匹配，
 // 否则本守门项形同虚设。7 条一次写全（含 REQ-39 后续步骤才动的 4 条），后续不再改本文件。
+// 2026-12-03 REQ-37 修订：+1 条（src/lib/scenario-derivation.ts，新增反向映射模块）⇒ 8 条；口径修订、非回归。
 const REQ39_ALLOWED = [
   "src/app/api/outline/chat/route.ts",
   "src/app/api/outline/generate/route.ts",
@@ -126,6 +127,7 @@ const REQ39_ALLOWED = [
   "src/lib/providers/llm/mock-llm-provider.ts",
   "src/lib/providers/llm/types.ts",
   "src/lib/types/outline.ts",
+  "src/lib/scenario-derivation.ts",
 ];
 // 注意：这里**不能复用本文件上面的 git()** —— 它会对整段输出 .trim()，把首行
 // " M src/..." 的前导空格吃掉，随后 slice(3) 会把路径首字符一起咬掉
@@ -150,7 +152,7 @@ const unexpected = changed.filter((path) => !REQ39_ALLOWED.includes(path));
 check(
   "K8 src/app/api 与 src/lib 仅 REQ-39 白名单文件有改动",
   unexpected.length === 0 &&
-    REQ39_ALLOWED.length === 7 &&
+    REQ39_ALLOWED.length === 8 &&
     REQ39_ALLOWED.every((path) => !path.includes("*")),
   `changed=${JSON.stringify(changed)} unexpected=${JSON.stringify(unexpected)}`,
 );
