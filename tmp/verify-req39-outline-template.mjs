@@ -1,8 +1,8 @@
 // REQ-39 §5.1 静态臂：提纲侧写作模板打通（契约层 + 后续 prompt / 前端）
 // 运行：node tmp/verify-req39-outline-template.mjs
 // 纪律：先红后绿 —— 第 1 步改前 S1a/S1b/S1c/S2a 应红（4 条），改后全绿。
-// 断言编号沿用 PRD §5.1 的 S1~S8；本文件随批次增长 —— 第 1 步只落 S1/S2/S5，
-// S3/S4 于第 3 步追加，S6/S7/S8 于第 5 步追加（编号与 PRD 一致，不重排）。
+// 断言编号沿用 PRD §5.1 的 S1~S8；本文件随批次增长 —— 第 1 步落 S1/S2/S5，
+// 第 2 步落 S3/S4，第 3 步落 S6/S7/S8（编号与 PRD 一致，不重排）。
 // 零依赖、不需要 dev server、不需要真模型。
 import { execSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -13,6 +13,9 @@ const TYPES = "src/lib/providers/llm/types.ts";
 
 const read = (p) => (existsSync(p) ? readFileSync(p, "utf8") : "");
 const count = (t, n) => (n ? t.split(n).length - 1 : 0);
+// 前端文件是 CRLF、服务端文件是 LF：断言里要判「跨行相邻」的片段一律走 readN，
+// 否则 PowerShell / 编辑器换行差异会让 indexOf 静默失配（第 2 步已踩过一次）。
+const readN = (p) => read(p).replace(/\r\n/g, "\n");
 const git = (args) => {
   try {
     return execSync(`git ${args}`, { encoding: "utf8" }).trim();
@@ -143,6 +146,53 @@ check(
   "S4 ark / mock / 两 route 0 处硬编码章标题",
   chapterLiterals.length >= 23 && leaked.length === 0,
   `章标题=${chapterLiterals.length} leaked=${JSON.stringify(leaked)}`,
+);
+
+const WS = "src/components/outline/outline-plan-workspace.tsx";
+const SESSION = "src/lib/outline-session.ts";
+const OUTLINE_TYPES = "src/lib/types/outline.ts";
+const FLOW = "src/components/new-project/new-project-flow.tsx";
+
+const wsN = readN(WS);
+const sessionN = readN(SESSION);
+const flowN = readN(FLOW);
+const outlineTypes = readN(OUTLINE_TYPES);
+
+// S6 三处请求体都条件展开，且不出现显式键 / 显式空键（AC-3 前端侧）
+const wsSpread = count(wsN, "...(writingTemplateKey ? { writingTemplateKey } : {})");
+check(
+  "S6 工作台 3 处请求体条件展开（generate / chat / ai-interview）且无显式键",
+  wsSpread === 3 &&
+    !wsN.includes("writingTemplateKey: writingTemplateKey") &&
+    !wsN.includes('writingTemplateKey: "",') &&
+    wsN.includes('fetch("/api/outline/generate"') &&
+    wsN.includes('fetch("/api/outline/chat"') &&
+    wsN.includes('fetch("/api/projects/ai-interview"'),
+  `spread=${wsSpread}`,
+);
+
+// S7 AC-8 提示条：条件唯一、文案唯一、复用既有 confirm、不自动重排
+check(
+  "S7 AC-8 提示条＋重新生成按钮就位，且未新增第二处 confirm",
+  wsN.includes("appliedTemplateKey !== writingTemplateKey") &&
+    count(wsN, "按当前模板重新生成") === 1 &&
+    count(wsN, "setAppliedTemplateKey(writingTemplateKey)") === 3 &&
+    count(wsN, "window.confirm(") === 1 &&
+    count(wsN, "void handleGenerate()") === 2,
+  `confirm=${count(wsN, "window.confirm(")} gen=${count(wsN, "void handleGenerate()")} applied=${count(wsN, "setAppliedTemplateKey(writingTemplateKey)")}`,
+);
+
+// S8 AC-9 / AC-10 持久化：类型 + 签名 + 守卫 + 三写点 + 建项下传
+check(
+  "S8 持久化与建项：types 键、save 第 3 参、normalize 守卫、flow 两读点＋保留＋下传",
+  outlineTypes.includes("writingTemplateKey?: WritingTemplateKey;") &&
+    sessionN.includes("writingTemplateKey?: unknown,") &&
+    count(sessionN, "isWritingTemplateKey(") === 2 &&
+    count(flowN, 'setWritingTemplateKey(draft?.writingTemplateKey ?? "")') === 2 &&
+    count(flowN, "existing?.writingTemplateKey,") === 1 &&
+    count(flowN, "writingTemplateKey={writingTemplateKey}") === 1 &&
+    count(wsN, "      writingTemplateKey,\n    );") === 1,
+  `flowRestore=${count(flowN, 'setWritingTemplateKey(draft?.writingTemplateKey ?? "")')} prop=${count(flowN, "writingTemplateKey={writingTemplateKey}")} confirmArg=${count(wsN, "      writingTemplateKey,\n    );")}`,
 );
 
 const failed = results.filter((result) => !result.pass);
