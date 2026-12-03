@@ -21,6 +21,8 @@ import {
   OUTLINE_FLAG_PARAM,
   saveOutlineDraftToSession,
 } from "@/lib/outline-session";
+import type { WritingTemplateSelection } from "@/components/ui/writing-template-select";
+import { OUTLINE_WRITING_TEMPLATES } from "@/lib/writing-rules";
 import type { OutlineChatMessage } from "@/lib/types/outline";
 import type { InterviewScenario } from "@/lib/types/project";
 
@@ -38,6 +40,11 @@ const MESSAGE_HISTORY_LIMIT = 10;
 export const DEFAULT_COLLECTION_SCENARIO: InterviewScenario = "urban_memory";
 // 与服务端 NOTES_MAX_LENGTH 对齐。
 const OVERVIEW_MAX_LENGTH = 1000;
+
+// 提示条要说出「哪个模板」：只读常量表，不复制中文名。
+function templateDisplayName(key: WritingTemplateSelection) {
+  return key ? OUTLINE_WRITING_TEMPLATES[key].name : "系统自动匹配";
+}
 
 // UI-24：与 project-detail-tabs.tsx:16-19 同一个类串（那份没导出，本地复制）。
 const TAB_ACTIVE =
@@ -110,6 +117,11 @@ type OutlinePlanWorkspaceProps = {
    * 防止 route ↔ outline 往返把用户已编辑的提纲重新生成覆盖（R1）。
    */
   initialMarkdown?: string;
+  /**
+   * REQ-39：当前选中的写作模板。空串 = 未选（两处请求体都不发键，与改动前逐字等价）。
+   * 由 `new-project-flow` 的 `WritingTemplateSelect` 下传；本组件只读，不提供切换 UI。
+   */
+  writingTemplateKey?: WritingTemplateSelection;
 };
 
 export function OutlinePlanWorkspace({
@@ -119,6 +131,7 @@ export function OutlinePlanWorkspace({
   initialSubject,
   initialOverview,
   initialMarkdown,
+  writingTemplateKey = "",
 }: OutlinePlanWorkspaceProps = {}) {
   const router = useRouter();
 
@@ -140,6 +153,13 @@ export function OutlinePlanWorkspace({
   const [isEnteringInterview, setIsEnteringInterview] = useState(false);
   // 提纲默认给渲染后的样子；要动手改再切回编辑。
   const [isPreviewMode, setIsPreviewMode] = useState(true);
+
+  // REQ-39：当前提纲「是按哪个模板生成的」。提示条只在它与 writingTemplateKey 不一致时出现。
+  // 有种子（REQ-36 Q2）＝草稿里已有一份提纲，视为已用当前键产出，避免开屏就弹提示。
+  const [appliedTemplateKey, setAppliedTemplateKey] =
+    useState<WritingTemplateSelection>(
+      initialMarkdown?.trim() ? writingTemplateKey : "",
+    );
 
   // UI-24 两阶段：phase 是唯一的阶段真源（不用 Boolean(markdown) 派生 ——
   // 编辑态把 markdown 清空不该把整页弹回填写态）。
@@ -218,7 +238,7 @@ export function OutlinePlanWorkspace({
     // 只在挂载时判一次。依赖里不放 handleGenerate：它是每次渲染都重建的普通函数，
     // 放进去会让 effect 每次渲染都重跑 —— ref 虽能兜住副作用，但语义上就不对了。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [embedded, initialTopic, initialSubject]);
+  }, [embedded, initialTopic, initialSubject, writingTemplateKey]);
 
   async function handleGenerate() {
     if (!canGenerate) {
@@ -259,6 +279,7 @@ export function OutlinePlanWorkspace({
           events: [],
           timePoints: [],
           ethicsNotes: overview.trim(),
+          ...(writingTemplateKey ? { writingTemplateKey } : {}),
         }),
       });
 
@@ -276,6 +297,7 @@ export function OutlinePlanWorkspace({
       setMarkdown(generated);
       setMessages([]);
       lastGeneratedRef.current = generated;
+      setAppliedTemplateKey(writingTemplateKey);
       setNotice("");
       enterOutlinePhase();
     } catch {
@@ -284,6 +306,7 @@ export function OutlinePlanWorkspace({
       setMarkdown(fallback);
       setMessages([]);
       lastGeneratedRef.current = fallback;
+      setAppliedTemplateKey(writingTemplateKey);
       setNotice("LLM 生成失败，已载入通用模板，可手动调整");
       // 兜底模板同样算「已产出提纲」，照切阶段 2。
       enterOutlinePhase();
@@ -338,6 +361,7 @@ export function OutlinePlanWorkspace({
           events: [],
           timePoints: [],
           ethicsNotes: overview.trim(),
+          ...(writingTemplateKey ? { writingTemplateKey } : {}),
         }),
       });
 
@@ -365,6 +389,7 @@ export function OutlinePlanWorkspace({
       setMarkdown(nextMarkdown);
       // 对话也算模型产物：否则下一轮「生成」会误判成用户手动改过而弹覆盖确认。
       lastGeneratedRef.current = nextMarkdown;
+      setAppliedTemplateKey(writingTemplateKey);
       setChatInput("");
       setNotice("");
     } catch {
@@ -394,14 +419,18 @@ export function OutlinePlanWorkspace({
       return;
     }
 
-    saveOutlineDraftToSession(markdown, {
-      projectName: topic.trim(),
-      intervieweeName: subject.trim(),
-      institutionName: "",
-      collectionScenario: DEFAULT_COLLECTION_SCENARIO,
-      researchFocus: overview.trim(),
-      notes: overview.trim(),
-    });
+    saveOutlineDraftToSession(
+      markdown,
+      {
+        projectName: topic.trim(),
+        intervieweeName: subject.trim(),
+        institutionName: "",
+        collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+        researchFocus: overview.trim(),
+        notes: overview.trim(),
+      },
+      writingTemplateKey,
+    );
 
     // 被流程宿主接管时不跳 /upload，交给上一步的分流去定去哪儿。
     if (onContinue) {
@@ -415,14 +444,18 @@ export function OutlinePlanWorkspace({
   function handleSkip() {
     // 提纲留空，但画像字段照带 —— 用户跳过的是提纲，不是刚填的资料。
     // 标记位不能省：上传页在没有 outline=1 时会清掉这份草稿。
-    saveOutlineDraftToSession("", {
-      projectName: topic.trim(),
-      intervieweeName: subject.trim(),
-      institutionName: "",
-      collectionScenario: DEFAULT_COLLECTION_SCENARIO,
-      researchFocus: overview.trim(),
-      notes: overview.trim(),
-    });
+    saveOutlineDraftToSession(
+      "",
+      {
+        projectName: topic.trim(),
+        intervieweeName: subject.trim(),
+        institutionName: "",
+        collectionScenario: DEFAULT_COLLECTION_SCENARIO,
+        researchFocus: overview.trim(),
+        notes: overview.trim(),
+      },
+      "",
+    );
 
     if (onContinue) {
       onContinue({ skipped: true });
@@ -456,6 +489,7 @@ export function OutlinePlanWorkspace({
           collectionScenario: DEFAULT_COLLECTION_SCENARIO,
           notes: overview.trim(),
           outlineDraftMarkdown: markdown,
+          ...(writingTemplateKey ? { writingTemplateKey } : {}),
         }),
       });
 
@@ -628,6 +662,26 @@ export function OutlinePlanWorkspace({
       {notice ? (
         <div className="rounded-[1.4rem] border border-accent-soft bg-accent-soft/40 px-4 py-3 text-sm leading-7 text-accent-strong">
           {notice}
+        </div>
+      ) : null}
+
+      {/* REQ-39 AC-8：模板已改选但提纲还是旧模板产物 ⇒ 只提示、不自动重排（PRD D5 / R3）。
+          按钮复用 handleGenerate：覆盖确认、清空对话历史、失败兜底全部沿用既有逻辑。 */}
+      {markdown.trim() && appliedTemplateKey !== writingTemplateKey ? (
+        <div className="flex flex-col gap-2 rounded-[1.4rem] border border-accent-soft bg-accent-soft/30 px-4 py-3 text-sm leading-7 text-accent-strong sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            写作模板已切换为「{templateDisplayName(writingTemplateKey)}」，当前提纲仍按「
+            {templateDisplayName(appliedTemplateKey)}」生成。
+          </span>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-9 shrink-0 px-4 py-1.5"
+            onClick={() => void handleGenerate()}
+            disabled={!canGenerate}
+          >
+            按当前模板重新生成
+          </Button>
         </div>
       ) : null}
 

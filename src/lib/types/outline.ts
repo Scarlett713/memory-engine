@@ -1,4 +1,4 @@
-import type { InterviewScenario } from "@/lib/types/project";
+import type { InterviewScenario, WritingTemplateKey } from "@/lib/types/project";
 
 export type OutlineReadiness = "collecting" | "drafting" | "ready";
 
@@ -45,4 +45,7 @@ export type StoredOutlineSession = {
   profile: OutlineProjectProfile;
   readiness: OutlineReadiness;
   updatedAt: string;
+  // REQ-39：这份提纲是按哪个写作模板生成的。老草稿没有该键 ⇒ undefined，
+  // 前端回落 ""，不写默认模板（与 REQ-32「禁止补默认值」同口径）。
+  writingTemplateKey?: WritingTemplateKey;
 };

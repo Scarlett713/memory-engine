@@ -1,4 +1,5 @@
 import { interviewScenarioOptions } from "@/lib/oral-history";
+import { isWritingTemplateKey } from "@/lib/writing-rules";
 import type {
   OutlineChatMessage,
   OutlinePlanningContext,
@@ -124,6 +125,10 @@ export function normalizeOutlineSession(
         ? value.readiness
         : "collecting",
     updatedAt: value?.updatedAt || new Date().toISOString(),
+    // 非法键（手改 sessionStorage / 老版本写入）一律当「没选」，不抛错、不纠错成默认模板。
+    ...(isWritingTemplateKey(value?.writingTemplateKey)
+      ? { writingTemplateKey: value.writingTemplateKey }
+      : {}),
   };
 }
 
@@ -146,14 +151,19 @@ export function getOutlineReadinessLabel(value: OutlineReadiness) {
 export function saveOutlineDraftToSession(
   markdown: string,
   profile?: Partial<OutlineProjectProfile> | null,
+  writingTemplateKey?: unknown,
 ): void {
   if (typeof window === "undefined") {
     return;
   }
 
   try {
+    const templateKey = isWritingTemplateKey(writingTemplateKey)
+      ? writingTemplateKey
+      : undefined;
     const session: StoredOutlineSession = {
       ...createEmptyOutlineSession(),
+      ...(templateKey ? { writingTemplateKey: templateKey } : {}),
       outlineMarkdown: markdown,
       profile: normalizeOutlineProfile(profile),
       readiness: markdown.trim() ? "drafting" : "collecting",

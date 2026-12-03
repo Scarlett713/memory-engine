@@ -82,7 +82,11 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
       return;
     }
 
-    const profile = readOutlineDraftSession()?.profile;
+    // REQ-39：模板键与 basicInfo 同批回填（与 BUG-10 同范围：只在 route / outline 冷启动）。
+    // 读点必须在 effect 里 —— 渲染期读 storage 会复发 hydration mismatch（PRD R4）。
+    const draft = readOutlineDraftSession();
+    const profile = draft?.profile;
+    setWritingTemplateKey(draft?.writingTemplateKey ?? "");
 
     if (profile) {
       setBasicInfo({
@@ -141,13 +145,18 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
     const intervieweeName = next.intervieweeName.trim();
     const notes = next.overview.trim();
 
-    saveOutlineDraftToSession(existing?.outlineMarkdown ?? "", {
-      ...existing?.profile,
-      ...(projectName ? { projectName } : {}),
-      ...(intervieweeName ? { intervieweeName } : {}),
-      // IMPL §3.3 裁决：描述信息 → notes；researchFocus 不由基本信息写入。
-      ...(notes ? { notes } : {}),
-    });
+    saveOutlineDraftToSession(
+      existing?.outlineMarkdown ?? "",
+      {
+        ...existing?.profile,
+        ...(projectName ? { projectName } : {}),
+        ...(intervieweeName ? { intervieweeName } : {}),
+        // IMPL §3.3 裁决：描述信息 → notes；researchFocus 不由基本信息写入。
+        ...(notes ? { notes } : {}),
+      },
+      // REQ-39 裁决 ⑬：save 是整体覆盖语义，不回传既有键 ⇒ 改基本信息会把模板清空（PRD R5）。
+      existing?.writingTemplateKey,
+    );
   }
 
   // REQ-36：建项逻辑从 route-chooser 迁到流程容器 —— 提纲是 AI 分支的终局步，
@@ -306,6 +315,7 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
                 initialTopic={basicInfo.projectName}
                 initialSubject={basicInfo.intervieweeName}
                 initialOverview={basicInfo.overview}
+                writingTemplateKey={writingTemplateKey}
                 onContinue={() => {
                   // workspace 已在 handleConfirm 里把 markdown + 表单画像整体写回草稿，
                   // 这里直接建项（不再 persistBasicInfo：那会用基本信息步的旧值
@@ -328,7 +338,10 @@ export function NewProjectFlow({ initialStep }: { initialStep?: string }) {
                 onSelectAi={() => {
                   // REQ-36 Q2：种子的读取必须留在点击事件里。渲染期读 sessionStorage
                   // 在 SSR 下必为空、客户端首帧却有值 ⇒ BUG-16 的 hydration mismatch 复发。
-                  setOutlineSeed(readOutlineDraftSession()?.outlineMarkdown ?? "");
+                  // REQ-39 §3.5 读点①：模板键与种子同源、同处恢复。
+                  const draft = readOutlineDraftSession();
+                  setOutlineSeed(draft?.outlineMarkdown ?? "");
+                  setWritingTemplateKey(draft?.writingTemplateKey ?? "");
                   goToStep("outline");
                 }}
               />
